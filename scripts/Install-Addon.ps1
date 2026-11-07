@@ -14,7 +14,7 @@ The client folder holding Interface\AddOns. Defaults to the Forever beta (_class
 powershell -ExecutionPolicy Bypass -File scripts\Install-Addon.ps1
 #>
 param(
-    [string]$GameDir = 'C:\Program Files (x86)\World of Warcraft\_classic_beta_'
+    [string]$GameDir = 'C:\Program Files (x86)\World of Warcraft\_forever_'
 )
 
 $ErrorActionPreference = 'Stop'
