@@ -18,7 +18,7 @@
 - Other DoTs count at the rate they tick while you recast, since recasting refreshes them. Flamestrike (120 on impact, 3 sec cast, 80 over 8 sec) is 120 / 3 + 80 / 8 = 50.
 - Channels count their full damage over the channel.
 
-**Spell coefficients**, the share of spell power a spell gains, on a line at the bottom, e.g. `Coefficient: 81.4%`. Spells with several parts list each one, e.g. Pyroblast's `100% Direct / 15% DoT`. Channels like Arcane Missiles show the value per missile or tick.
+**Spell coefficients**, the share of spell power a spell gains, on a line at the bottom, e.g. `Coefficient: 81.4%`. Spells with several parts list each one, e.g. Pyroblast's `100% Direct / 15% DoT`, or Holy Shock's `42.9% Damage / 42.9% Heal` for spells that can damage or heal. Channels like Arcane Missiles and Blizzard show the value for the whole channel (every missile or tick); other damage and healing over time shows it per tick.
 
 **Stat-scaled values filled in**, e.g. Arcane Wrath's "5% (612) of your maximum Mana" and Arcane Blast's "15% (45) of your Intellect". These aren't added to the efficiency or DPS numbers.
 
@@ -48,6 +48,7 @@
 - `/ret config` opens the settings.
 - `/ret report` toggles the spellbook report.
 - `/ret debug` prints how the last spell you hovered was read. Include it when reporting a wrong number.
+- `/ret test` prints links to spells with unusual tooltips (Blizzard, Retribution Aura, Heroic Strike...). Click one to see what the addon shows for it, even if your character doesn't know it.
 - `/ret help` lists the commands.
 
 ![image](https://media.forgecdn.net/attachments/description/1723554/description_7dfc5877-00bd-484f-9175-77765af08e30.png)
@@ -56,7 +57,7 @@
 
 - English clients only (enUS / enGB). Other locales turn the addon off rather than show wrong numbers.
 - Numbers come from tooltip text, so talents, gear and buffs only count if the tooltip includes them.
-- Rather than guess, the addon shows nothing for weapon imbues, Paladin seals and buffs that only change other damage or healing, and ignores bonus damage from spare rage or energy (Execute).
+- Rather than guess, the addon shows nothing for weapon imbues, Paladin seals, buffs that only change other damage or healing, and damage that only happens when someone is hit (Retribution Aura, Thorns, Blessing of Sacrifice). It also ignores bonus damage from spare rage or energy (Execute).
 - Coefficients come from a built-in table of the game's spell data. Weapon damage isn't shown, since it doesn't scale with spell power.
 - DPS ignores running out of resources and your auto attacks.
 - The report mixes mana, rage and energy, which aren't worth the same per point. Compare within one resource.

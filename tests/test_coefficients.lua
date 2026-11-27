@@ -8,8 +8,27 @@ local FIREBALL = { "Fireball", "30 Mana", "1.5 sec cast", "Hurls a fiery ball th
 local function Show(spellID, rows) return T.show(rows or FIREBALL, spellID) end
 
 T.has("default: shown without Shift", Show(133), "| Coefficient: |cffffffff42.9% Direct / 0% DoT|r")
-T.has("Arcane Missiles: the triggered missile's coefficient", Show(5143), "Coefficient: |cffffffff28.6%|r")
-T.has("Penance (heal): the triggered heal's coefficient", Show(402277), "Coefficient: |cffffffff19%|r")
+-- Channels show the whole channel: each tick's coefficient times the ticks, duration / period.
+T.has("Arcane Missiles rank 1: 3 triggered missiles", Show(5143), "Coefficient: |cffffffff85.8%|r")
+T.has("Arcane Missiles rank 8: 5 triggered missiles", Show(25345), "Coefficient: |cffffffff143%|r")
+T.has("Mind Flay: its own DoT, 3 ticks", Show(18807), "Coefficient: |cffffffff50.1%|r")
+T.has("Drain Life: a health leech counts as a DoT, 5 ticks", Show(11700), "Coefficient: |cffffffff50%|r")
+T.has("Siphon Life: not a channel, per tick", Show(18881), "Coefficient: |cffffffff5%|r")
+T.has("Tranquility: its own HoT every 2 sec, 5 ticks", Show(9863), "Coefficient: |cffffffff33.5%|r")
+T.has("Penance (heal): the first bolt at the start, 1 + 2 ticks", Show(402277), "Coefficient: |cffffffff57%|r")
+-- Ground effects only link their damage spell from the description ("${$1279976m1*$d*...}"),
+-- and tick with the channel's own periodic aura.
+T.has("Blizzard: the quoted damage spell, 8 ticks", Show(10), "Coefficient: |cffffffff33.6%|r")
+T.has("Blizzard rank 6: its own damage spell", Show(10187), "Coefficient: |cffffffff33.6%|r")
+T.has("Rain of Fire: every 2 sec, 4 ticks", Show(11678), "Coefficient: |cffffffff33.2%|r")
+T.has("Consecration: the 0% reference is skipped", Show(26573), "Coefficient: |cffffffff4.2%|r")
+-- Damage and healing in one spell: the direct parts are labelled by side, not both "Direct".
+T.has("Holy Shock: Damage and Heal", Show(20473), "Coefficient: |cffffffff42.9% Damage / 42.9% Heal|r")
+-- Penance's spellbook spell has no duration; it takes the timing of the channel it quotes.
+T.has("Penance: Damage and Heal, 3 bolts each", Show(402174), "Coefficient: |cffffffff57% Damage / 57% Heal|r")
+ns.SPELL_COEFFICIENTS[999999990] = { { 5, "hot" }, { 30, "damage" }, { 10, "dot" } }
+T.has("mixed: DoT and HoT keep their labels", Show(999999990), "Coefficient: |cffffffff30% Damage / 5% HoT / 10% DoT|r")
+ns.SPELL_COEFFICIENTS[999999990] = nil
 
 ns.db.coefficientsShiftOnly = true
 T.has("Shift-only, Shift up: no line", Show(133), "dmg/mana", "Coefficient:")

@@ -44,6 +44,17 @@ local RATIO_CASES = {
     { "Rupture", "Finishing move that causes damage over time.\n1 point: 40 damage over 8 secs\n5 points: 136 damage over 16 secs", 25, damage(136 / 25) .. " cp5" },
     { "Kidney Shot", "Finishing move that stuns the target. Lasts longer per combo point:\n1 point: 1 sec\n5 points: 5 sec", 25, "" },
     { "Mana Burn", "Destroy 100 mana from a target. For each mana destroyed in this way the target takes 0.5 Shadow damage.", 50, "" },
+    -- Reactive damage fires when someone is hit, not per cast, so it isn't rated.
+    { "Retribution Aura", "Causes 20 Holy damage to any creature that strikes a party member within 30 yards. Players may only have one Aura on them per Paladin at any one time.", 50, "" },
+    { "Blessing of Sacrifice", "Places a Blessing on the party member, transfering 30 damage taken per hit to the caster.  Lasts 30 sec.  Players may only have one Blessing on them per Paladin at any one time.", 50, "" },
+    { "Thorns", "Thorns sprout from the friendly target causing 3 Nature damage to attackers when hit.  Lasts 10 min.", 35, "" },
+    { "Fire Shield", "Surrounds the target in a shield of fire.  Every strike against the target causes 3 Fire damage to the attacker.  Lasts 1 min.", 50, "" },
+    { "Molten Armor", "Causes 25 Fire damage when hit, increases your spell critical strike chance by 5%, and reduces the chance you are critically hit by 5%.", 100, "" },
+    -- Health moved from the target is damage; the caster's gain isn't added on top.
+    { "Drain Life", "Transfers 71 health every 1 second from the target to the caster. Lasts 5 sec.", 300, damage(355 / 300) },
+    { "Siphon Life", "Transfers 15 health from the target to the caster every 3 sec.  Lasts 30 sec.", 150, damage(150 / 150) },
+    { "Drain Mana: mana, not health", "Transfers 105 Mana every 1 sec from the target to the caster. Lasts 5 sec.", 185, "" },
+    { "Purged by Fire: real damage beside \"damage taken\"", "Hurls a fiery ball that causes 100 Fire damage and purges the target's soul, increasing Fire and Holy damage taken by up to 10 and dealing an additional 50 damage over 6 sec.", 50, damage(150 / 50) },
 }
 for _, case in ipairs(RATIO_CASES) do
     T.check("ratio: " .. case[1], Ratios(case[2], case[3], case[1]), case[4])
@@ -89,8 +100,12 @@ local DPS_CASES = {
     { "Eviscerate is a finisher", "eviscerate", "Finishing move:\n1 point: 6-10 damage\n5 points: 30-34 damage", "instant", 0, nil, "energy", "nil" },
     { "Arcane Missiles channel", "arcane missiles", "Launches Arcane Missiles at the enemy, causing 24 Arcane damage each second for 3 sec.", "channeled", nil, nil, "mana", "24.000" },
     { "Mind Flay channel", "mind flay", "Assault the target's mind with Shadow energy, causing 75 Shadow damage over 3 sec and slowing their movement speed by 50%.", "channeled", nil, nil, "mana", "25.000" },
+    { "Drain Life channel", "drain life", "Transfers 71 health every 1 second from the target to the caster. Lasts 5 sec.", "channeled", nil, nil, "mana", "71.000" },
     { "Blizzard channel AoE", "blizzard", "Ice shards pelt the target area doing 200 Frost damage over 8 sec.", "channeled", nil, nil, "mana", "25.000 aoe" },
     { "Lightning Shield charges", "lightning shield", "The caster is surrounded by 3 balls of lightning. When a spell, melee or ranged attack hits the caster, the attacker will be struck for 13 Nature damage. This expends one lightning ball. Lasts 10 min.", "instant", 0, nil, "mana", "nil" },
+    { "Retribution Aura: reactive, no DPS", "retribution aura", "Causes 20 Holy damage to any creature that strikes a party member within 30 yards. Players may only have one Aura on them per Paladin at any one time.", "instant", 0, nil, "mana", "nil" },
+    { "Blessing of Sacrifice: damage taken, no DPS", "blessing of sacrifice", "Places a Blessing on the party member, transfering 30 damage taken per hit to the caster.  Lasts 30 sec.  Players may only have one Blessing on them per Paladin at any one time.", "instant", 0, nil, "mana", "nil" },
+    { "Thorns: reactive, no DPS", "thorns", "Thorns sprout from the friendly target causing 3 Nature damage to attackers when hit.  Lasts 10 min.", "instant", 0, nil, "mana", "nil" },
     { "Searing Totem", "searing totem", "Summons a Searing Totem with 5 health at your feet for 30 sec that repeatedly attacks an enemy within 20 yards for 9 to 11 Fire damage.", "instant", 0, nil, "mana", n(130 / 30) .. " dot" },
 }
 for _, case in ipairs(DPS_CASES) do

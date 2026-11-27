@@ -34,12 +34,14 @@ local SECRET_NOTE = "Something this needs is hidden during combat, so it shows a
 -- How each kind of part in SPELL_COEFFICIENTS is labelled when a spell shows several, and its
 -- order: direct parts before periodic ones. "weapon" isn't listed: weapon damage scales with the
 -- weapon, not spell power (Charge's 100%), so those parts aren't shown. Neither are kinds added
--- to the data later until they're given an entry here.
+-- to the data later until they're given an entry here. A spell with both damage and healing parts
+-- (Holy Shock, Penance) uses mixedLabel instead, so its two direct parts read "42.9% Damage / 42.9%
+-- Heal" rather than "Direct / Direct"; side says which one each kind is.
 local COEFFICIENT_KINDS = {
-    damage = { label = "Direct", order = 1 },
-    heal = { label = "Direct", order = 1 },
-    dot = { label = "DoT", order = 2 },
-    hot = { label = "HoT", order = 2 },
+    damage = { label = "Direct", mixedLabel = "Damage", side = "damage", order = 1 },
+    heal = { label = "Direct", mixedLabel = "Heal", side = "heal", order = 1 },
+    dot = { label = "DoT", side = "damage", order = 2 },
+    hot = { label = "HoT", side = "heal", order = 2 },
 }
 
 local ORDER = { "damage", "heal", "absorb" }
@@ -65,6 +67,17 @@ local AOE_PATTERNS = {
 local CONVERSION_PATTERNS = {
     "each mana", "per mana", "each extra point", "extra rage", "extra energy", "additional rage",
     "additional energy",
+}
+
+-- Clauses whose damage happens only when someone is hit, or that move damage rather than deal it,
+-- aren't output per cast: there's no telling how often they fire. Retribution Aura's "causes 20
+-- holy damage to any creature that strikes a party member", Thorns' "causes 3 nature damage to
+-- attackers when hit", Fire Shield's "every strike against the target causes 3 fire damage to the
+-- attacker", Molten Armor's "causes 25 fire damage when hit", Blessing of Sacrifice's "transfering
+-- 30 damage taken per hit to the caster". Lightning Shield's "the attacker will be struck for 13
+-- nature damage" isn't matched: its charges bound it, so it's rated per charge.
+local REACTIVE_PATTERNS = {
+    "that strikes", "to attackers", "to the attacker", "when hit", "damage taken",
 }
 
 -- Name-keyed tables are the escape hatch for wording that's ambiguous. Keyed by SpellKey, so they
@@ -353,7 +366,27 @@ local function IsConversion(clause)
     return false
 end
 
+local function IsReactive(clause)
+    for _, pattern in ipairs(REACTIVE_PATTERNS) do
+        if clause:find(pattern, 1, true) then return true end
+    end
+    return false
+end
+
+-- Health drained from the target is damage, and the caster's gain isn't counted on top:
+-- Drain Life's "transfers 10 health every 1 second from the target to the caster", Siphon Life's
+-- "transfers 15 health from the target to the caster every 3 sec". FindAmount skips "N health"
+-- (a totem "with 5 health"), so drains take their amount here. Drain Mana moves mana, not health.
+-- Returns the amount and the text after it, or nil.
+local function DrainAmount(clause)
+    if not clause:find("from the target") then return nil end
+    local num, rest = clause:match("transfers?%s+(%d+%.?%d*)%s+health(.*)")
+    if not num then return nil end
+    return ToNum(num), rest
+end
+
 -- false = clause doesn't describe throughput (and stops inheriting), nil = inherit the previous kind.
+-- Conversions (CONVERSION_PATTERNS) and reactive damage (REACTIVE_PATTERNS) are false.
 local function ClauseKind(clause)
     if clause:find("yourself") or clause:find("himself") or clause:find("herself") or clause:find("itself") then
         return false
@@ -361,13 +394,14 @@ local function ClauseKind(clause)
     if clause:find("increas") or clause:find("reduc") or clause:find("decreas") then
         return false
     end
-    if IsConversion(clause) then
+    if IsConversion(clause) or IsReactive(clause) then
         return false
     end
     if clause:find("absorb") then return "absorb" end
     -- "health" (e.g. a totem "with 5 health") isn't healing.
     if clause:gsub("health", ""):find("heal") then return "heal" end
     if clause:find("damage") then return "damage" end
+    if DrainAmount(clause) then return "damage" end
     return nil
 end
 
@@ -568,7 +602,8 @@ local function Analyze(lines, spellName, stats)
                 else
                     kind = clauseKind or kind
                     if kind then
-                        local value, rest = FindAmount(clause)
+                        local value, rest = DrainAmount(clause)
+                        if not value then value, rest = FindAmount(clause) end
                         if value and value > 0 then
                             local mult, tick, duration = TickMultiplier(clause, rest, lasts, shotInterval)
                             add(value, mult, tick, IsOverTime(clause), duration)
@@ -882,18 +917,25 @@ end
 
 -- A spell's coefficients from SPELL_COEFFICIENTS as text. One part is just its percent ("81.4%");
 -- several are labelled, direct parts first ("100% Direct / 15% DoT", Immolate's "20% Direct / 13% DoT").
+-- Damage and healing in one spell label the direct parts by side instead ("42.9% Damage / 42.9% Heal").
 -- Parts without a COEFFICIENT_KINDS entry are left out. Returns nil if the spell has no entry or
 -- nothing to show.
 local function FormatCoefficients(spellID)
-    local parts = {}
+    local parts, sides = {}, {}
     for i, part in ipairs(spellID and ns.SPELL_COEFFICIENTS[spellID] or {}) do
         local kind = COEFFICIENT_KINDS[part[2]]
         if kind then
-            parts[#parts + 1] = { percent = part[1], label = kind.label, order = kind.order, index = i }
+            parts[#parts + 1] = { percent = part[1], kind = kind, index = i }
+            sides[kind.side] = true
         end
     end
     if #parts == 0 then return nil end
     if #parts == 1 then return format("%g%%", parts[1].percent) end
+    local mixed = sides.damage and sides.heal
+    for _, part in ipairs(parts) do
+        part.label = mixed and part.kind.mixedLabel or part.kind.label
+        part.order = part.kind.order
+    end
     -- Effect order breaks ties, so the sort is stable.
     table.sort(parts, function(a, b)
         if a.order ~= b.order then return a.order < b.order end
@@ -1170,7 +1212,76 @@ local function PrintHelp()
     print("  /ret report - open or close the spellbook efficiency report")
     print("  /ret config - choose what the tooltips show")
     print("  /ret debug - print the parsed text of the last spell you hovered")
+    print("  /ret test - print links to spells with unusual tooltips, to check them")
     print("  /ret help - show this list")
+end
+
+-- Spells whose tooltips have needed special handling, printed as links by /ret test so they can be
+-- checked in game on any character. Highest ranks, by spell ID; keep the IDs in the spell data.
+local TEST_SPELLS = {
+    { "Coefficient from a quoted spell", {
+        10187, -- Blizzard
+        11678, -- Rain of Fire
+        17402, -- Hurricane
+        20924, -- Consecration
+        10438, -- Searing Totem
+        10463, -- Healing Stream Totem
+    } },
+    { "Damage and Heal coefficients", {
+        20930, -- Holy Shock
+        402174, -- Penance
+    } },
+    { "Reactive, no numbers", {
+        10301, -- Retribution Aura
+        20729, -- Blessing of Sacrifice
+        9910, -- Thorns
+        428741, -- Molten Armor
+    } },
+    { "Next swing and forgone rage", {
+        25286, -- Heroic Strike
+        20569, -- Cleave
+        9881, -- Maul
+    } },
+    { "Weapon strikes", {
+        11294, -- Sinister Strike
+        9830, -- Shred
+        23894, -- Bloodthirst
+    } },
+    { "Conversions, charges, drains", {
+        20662, -- Execute
+        10876, -- Mana Burn
+        10432, -- Lightning Shield
+        10193, -- Mana Shield
+    } },
+    { "DoT and channel DPS", {
+        25309, -- Immolate
+        10216, -- Flamestrike
+        25345, -- Arcane Missiles
+        11700, -- Drain Life
+        18881, -- Siphon Life
+        18807, -- Mind Flay
+    } },
+    { "Finishers and stat values", {
+        31016, -- Eviscerate
+        1326082, -- Arcane Wrath
+        1239700, -- Arcane Blast
+    } },
+}
+
+-- Prints TEST_SPELLS as clickable links, one group per line. Clicking one opens it in
+-- ItemRefTooltip, which is annotated like any other tooltip. A spell without a link prints as #ID.
+local function PrintTestSpells()
+    -- Unconfirmed which of the two Forever has.
+    local GetSpellLinkAPI = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
+    print(PREFIX .. ": click a spell to check its tooltip.")
+    for _, group in ipairs(TEST_SPELLS) do
+        local links = {}
+        for i, spellID in ipairs(group[2]) do
+            local ok, link = pcall(GetSpellLinkAPI, spellID)
+            links[i] = ok and type(link) == "string" and link or ("#" .. spellID)
+        end
+        print(format("  %s: %s", group[1], table.concat(links, " ")))
+    end
 end
 
 -- /ret: opens the settings window and lists the commands.
@@ -1178,6 +1289,7 @@ end
 -- /ret config: opens the settings window.
 -- /ret help: lists the commands.
 -- /ret debug: prints the text of the last annotated spell tooltip, for debugging the parser.
+-- /ret test: prints links to TEST_SPELLS.
 SLASH_RESOURCEEFFICIENCYTOOLTIPS1 = "/ret"
 SlashCmdList.RESOURCEEFFICIENCYTOOLTIPS = function(msg)
     local command = (msg or ""):lower():match("^%s*(%S*)")
@@ -1196,6 +1308,10 @@ SlashCmdList.RESOURCEEFFICIENCYTOOLTIPS = function(msg)
     end
     if command == "config" then
         ns.ToggleConfig()
+        return
+    end
+    if command == "test" then
+        PrintTestSpells()
         return
     end
     if command ~= "debug" then

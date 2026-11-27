@@ -6,7 +6,7 @@
 
 -- Add new suites here.
 local SUITES = { "test_parser.lua", "test_coefficients.lua", "test_notes.lua", "test_macro.lua", "test_stat_values.lua",
-    "test_secrets.lua" }
+    "test_secrets.lua", "test_commands.lua" }
 
 local dir = arg[0]:match("^(.*)[/\\]") or "."
 local addon = dir .. "/../ResourceEfficiencyTooltips"
